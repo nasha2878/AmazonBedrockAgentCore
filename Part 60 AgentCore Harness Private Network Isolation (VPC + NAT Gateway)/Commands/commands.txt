@@ -1,0 +1,56 @@
+******************* STEP 2 : VPC CONFIGURATION *******************
+
+Name:  corp-agentcore
+IPv4 CIDR block:  10.0.0.0/16
+Number of AZs:    1
+Number of public subnets:  1
+Number of private subnets: 1
+NAT Gateways:   Zonal, In 1 AZ   ← important
+VPC Endpoints:    None      ← critical, select None
+DNS hostnames:  Enable
+DNS resolution:  Enable
+
+
+******************* STEP 3 : CREATE SECURITY GROUP *******************
+
+Go to VPC → Security Groups  Create Security Group
+
+Fill in as follows:
+Name:         corp-agentcore-sg
+Description:  Security group for AgentCore harness VPC injection
+VPC:          corp-agentcore-vpc    ← select the VPC you just created
+
+Inbound rules - none needed
+The harness initiates all calls outbound. Nothing calls into it.
+
+Outbound rules - one rule only
+Type:        HTTPS
+Protocol:    TCP
+Port:        443
+Destination: 0.0.0.0/0
+Description: AgentCore outbound to AWS services
+
+
+******************* STEP 7 : TEST YOUR HARNESS *******************
+
+Test your harness with this prompt “Does this resource name follow Acme Corp naming standards: corp-agentic-rds-prod-use1”
+
+Verify log streams appeared in CloudWatch:
+
+aws logs describe-log-streams \
+  --log-group-name /corp-agentcore-vpc/flow-logs \
+  --region us-east-1 \
+  --order-by LastEventTime \
+  --descending \
+  --max-items 3
+
+Verify port 443 traffic captured:
+
+aws logs get-log-events \
+  --log-group-name /corp-agentcore-vpc/flow-logs \
+  --log-stream-name eni-0218da4995a00d7f0-all \
+  --region us-east-1 \
+  --limit 10 \
+  --query "events[*].message“
+
+Look for entries like: 2 258652252690 eni-049f1874248f0c367 10.0.129.70 44.202.79.165 51866 443 6 83 100588 ... ACCEPT OK

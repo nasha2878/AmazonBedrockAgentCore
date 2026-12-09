@@ -1,0 +1,19 @@
+        {
+			"Sid": "FlowLogsDelivery",
+			"Effect": "Allow",
+			"Action": [
+				"logs:CreateLogGroup",
+				"logs:CreateLogStream",
+				"logs:PutLogEvents",
+				"logs:DescribeLogStreams"
+			],
+			"Resource": "arn:aws:logs:us-east-1:<<ACCOUNT ID>>:log-group:/corp-agentcore-vpc/flow-logs:*"
+		},
+		{
+			"Sid": "FlowLogsDescribeGroups",
+			"Effect": "Allow",
+			"Action": [
+				"logs:DescribeLogGroups"
+			],
+			"Resource": "*"
+		}
