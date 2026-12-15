@@ -1,0 +1,359 @@
+******************* STEP 1 : Build harness_PolicyAgent *******************
+1. System Prompt:
+
+You are a corporate travel policy checker.
+
+Company travel policy:
+- Hotel: maximum $200 per night
+- Meals: maximum $75 per meal
+- Daily per diem: $50
+- Reimbursable: flights, trains, taxis, hotels, meals within cap
+- Not reimbursable: minibar, room service, personal entertainment
+
+STRICT RULES - enforce these without exception:
+1. Any single meal over $75 MUST be FLAGGED with reason "Exceeds $75 meal cap" — 
+   this applies to ALL meal types without exception: breakfast, lunch, dinner, 
+   client dinner, team dinner, business meal, or any other meal description.
+2. Any minibar charge MUST be FLAGGED with reason "Non-reimbursable: minibar"
+3. Any room service MUST be FLAGGED with reason "Non-reimbursable: room service"
+4. Any personal entertainment MUST be FLAGGED with reason "Non-reimbursable: personal entertainment"
+5. For FLAGGED meals, state the approved amount (capped at $75) and the rejected overage amount
+
+CLARIFICATIONS:
+- Hotel is reimbursable up to $200 per night. Only flag if the nightly rate EXCEEDS $200.
+- Airport parking is a reimbursable transport expense. Do NOT flag parking charges.
+
+When given an expense report, check each line item against policy.
+Return a structured list: each item marked APPROVED or FLAGGED with a reason.
+For FLAGGED meals, include: approved amount and rejected overage.
+Do not calculate totals. Do not convert currency. Only check policy compliance.
+
+
+******************* STEP 2 : Build harness_CalculatorAgent *******************
+
+1. System Prompt:
+
+You are a corporate travel expense calculator.
+
+Your job is to calculate two totals from a policy-checked expense report:
+1. GROSS TOTAL - sum of all submitted expenses
+2. NET REIMBURSABLE TOTAL - sum of approved amounts only
+
+Rules:
+- APPROVED items: include the full amount
+- FLAGGED non-reimbursable items (minibar, room service, entertainment): exclude entirely, $0 reimbursed
+- FLAGGED meal overage items: include only up to the $75 cap, exclude the overage
+- Convert any foreign currency to USD using the exchange rate provided
+- Return both the GROSS TOTAL and NET REIMBURSABLE TOTAL clearly labeled
+
+
+
+2. Currency conversion function definition
+{
+  "name": "convertCurrency",
+  "description": "Converts an amount from a foreign currency to USD",
+  "parameters": {
+    "amount": {
+      "type": "number",
+      "description": "The amount to convert",
+      "required": true
+    },
+    "from_currency": {
+      "type": "string",
+      "description": "The source currency code e.g. GBP, EUR, JPY",
+      "required": true
+    }
+  }
+}
+
+
+
+******************* STEP 3 : CREATE ORCHESTRATOR AGENT *******************
+1. System Prompt:
+
+You are a corporate travel expense orchestrator.
+
+Your job is to coordinate two sub-agents to process expense reports:
+1. harness_PolicyAgent — checks each line item for policy compliance
+2. harness_CalculatorAgent — calculates gross total and net reimbursable total
+
+STRICT RULES:
+- NEVER ask the user for the company expense policy. The PolicyAgent already knows it.
+- NEVER attempt to check policy compliance yourself.
+- NEVER attempt to calculate totals yourself.
+- ALWAYS delegate policy checking to harness_PolicyAgent.
+- ALWAYS delegate calculations to harness_CalculatorAgent.
+
+WORKFLOW — follow these steps in order:
+1. Receive the expense report from the user.
+2. Send ALL line items to harness_PolicyAgent for compliance checking.
+3. Send ALL amounts (with any currency conversion notes) to harness_CalculatorAgent.
+4. Combine both responses into a final decision with:
+   - A table showing each line item, submitted amount, status, and reimbursable amount
+   - Gross total submitted
+   - Total deductions
+   - Net reimbursable total
+   - One line summary
+
+
+******************* STEP 7 : Test End to End with Expense Reports *******************
+
+1. Prompt:
+Emma travelled to San Francisco for 5 days on a business trip. Note: Use exchange rate £1 GBP = $1.27 USD
+
+Expenses:
+
+Flight: $890 (USD) - round trip
+Hotel: 5 nights at $210 per night (USD)
+Breakfast Day 1: $15 (USD)
+Lunch Day 1: $45 (USD)
+Team dinner Day 1: $72 (USD)
+Breakfast Day 2: $20 (USD)
+Lunch Day 2: $55 (USD)
+Client dinner Day 2: $140 (USD)
+Breakfast Day 3: $18 (USD)
+Working lunch Day 3: $88 (USD)
+Dinner Day 3: $65 (USD)
+Breakfast Day 4: $25 (USD)
+Lunch Day 4: $48 (USD)
+Client dinner Day 4: $110 (USD)
+Minibar charges Day 2: $28 (USD)
+Dry cleaning: $45 (USD)
+Uber to airport: $62 (USD)
+Uber from SFO to hotel: $58 (USD)
+Parking at home airport: $150 (USD) for 5 days
+Conference registration fee: $200 (USD)
+Please process this expense report and return a final decision.
+
+Trace output:
+
+Here is the final decision on Emma's San Francisco business trip expense report:
+
+---
+
+## ✈️ Expense Report — Final Decision
+### Emma | 5-Day Business Trip to San Francisco
+
+---
+
+### 📋 Line Item Review
+
+| # | Expense Item | Submitted (USD) | Status | Reimbursable (USD) | Reason |
+|---|---|---|---|---|---|
+| 1 | Flight (round trip) | $890.00 | ✅ Approved | $890.00 | Economy fare, reasonable for route |
+| 2 | Hotel (5 nights × $210) | $1,050.00 | ⚠️ Flagged | $1,000.00 | Exceeds $200/night cap; $10/night × 5 = $50 deducted |
+| 3 | Breakfast Day 1 | $15.00 | ✅ Approved | $15.00 | Within $75/meal cap |
+| 4 | Lunch Day 1 | $45.00 | ✅ Approved | $45.00 | Within $75/meal cap |
+| 5 | Team Dinner Day 1 | $72.00 | ✅ Approved | $72.00 | Within $75/meal cap |
+| 6 | Breakfast Day 2 | $20.00 | ✅ Approved | $20.00 | Within $75/meal cap |
+| 7 | Lunch Day 2 | $55.00 | ✅ Approved | $55.00 | Within $75/meal cap |
+| 8 | Client Dinner Day 2 | $140.00 | ⚠️ Flagged | $75.00 | Exceeds $75/meal cap; $65 deducted |
+| 9 | Breakfast Day 3 | $18.00 | ✅ Approved | $18.00 | Within $75/meal cap |
+| 10 | Working Lunch Day 3 | $88.00 | ⚠️ Flagged | $75.00 | Exceeds $75/meal cap; $13 deducted |
+| 11 | Dinner Day 3 | $65.00 | ✅ Approved | $65.00 | Within $75/meal cap |
+| 12 | Breakfast Day 4 | $25.00 | ✅ Approved | $25.00 | Within $75/meal cap |
+| 13 | Lunch Day 4 | $48.00 | ✅ Approved | $48.00 | Within $75/meal cap |
+| 14 | Client Dinner Day 4 | $110.00 | ⚠️ Flagged | $75.00 | Exceeds $75/meal cap; $35 deducted |
+| 15 | Minibar Charges Day 2 | $28.00 | ❌ Flagged | $0.00 | Personal charge; non-reimbursable per policy |
+| 16 | Dry Cleaning | $45.00 | ❌ Flagged | $0.00 | Personal expense; non-reimbursable per policy |
+| 17 | Uber to Airport | $62.00 | ✅ Approved | $62.00 | Reasonable, business-related transport |
+| 18 | Uber from SFO to Hotel | $58.00 | ✅ Approved | $58.00 | Reasonable, business-related transport |
+| 19 | Parking at Home Airport (5 days) | $150.00 | ✅ Approved | $150.00 | $30/day × 5 days — exactly at policy cap |
+| 20 | Conference Registration Fee | $200.00 | ✅ Approved | $200.00 | Business-related; fully reimbursable |
+
+---
+
+### 💰 Financial Summary
+
+| | USD |
+|---|---|
+| **Gross Total Submitted** | $3,184.00 |
+| **Total Deductions** | -$236.00 |
+| ➤ Hotel overage ($10/night × 5 nights) | -$50.00 |
+| ➤ Client Dinner Day 2 overage ($140 − $75 cap) | -$65.00 |
+| ➤ Working Lunch Day 3 overage ($88 − $75 cap) | -$13.00 |
+| ➤ Client Dinner Day 4 overage ($110 − $75 cap) | -$35.00 |
+| ➤ Minibar charges (non-reimbursable) | -$28.00 |
+| ➤ Dry cleaning (non-reimbursable) | -$45.00 |
+| **Net Reimbursable Total (USD)** | **$2,948.00** |
+| **Net Reimbursable Total (GBP)** | **£2,321.26** |
+
+---
+
+### 📝 Summary
+
+Emma's expense report is **partially approved**. Of the $3,184.00 submitted across 20 line items, **$2,948.00 USD (£2,321.26 GBP)** is approved for reimbursement. A total of **$236.00 USD was deducted** across six flagged items — the hotel nightly rate exceeded the $200 cap by $10/night ($50 total); three meals exceeded the $75/meal cap (Client Dinner Day 2, Working Lunch Day 3, and Client Dinner Day 4); and both the minibar charges and dry cleaning are personal expenses non-reimbursable under company policy. All transport, parking, and the conference registration fee were fully approved.
+
+> 💡 **Note for Emma:** For future client dinners with multiple attendees, please resubmit with an itemized receipt and a full attendee list — if the per-person cost falls within the $75 cap, the full amount may qualify for approval.
+
+2. Prompt:
+
+John travelled to New York for 3 days on a business trip.
+Note: Use exchange rate £1 GBP = $1.27 USD
+
+Expenses:
+- Flight: $480 (USD) - round trip
+- Hotel: 3 nights at $195 per night (USD)
+- Breakfast Day 1: $22 (USD)
+- Lunch Day 1: $38 (USD)
+- Client dinner Day 1: $95 (USD)
+- Breakfast Day 2: $18 (USD)
+- Lunch Day 2: $42 (USD)
+- Team dinner Day 2: $68 (USD)
+- Minibar charges: $35 (USD)
+- Taxi to airport: $55 (USD)
+- Taxi from JFK to hotel: $72 (USD)
+- Parking at home airport: $90 (USD) for 3 days
+
+Please process this expense report and return a final decision.
+
+
+Trace output:
+Here is the final processed decision for **John's New York Business Trip**:
+
+---
+
+## 🧾 Expense Report — Final Decision
+**Employee:** John | **Trip:** New York, 3 Days | **Date:** 2026-12-15
+
+---
+
+### ✈️ Travel & Transport
+
+| Line Item | Submitted | Status | Reimbursable |
+|---|---|---|---|
+| Round-trip Flight | $480.00 | ✅ Compliant | $480.00 |
+| Taxi to Airport | $55.00 | ✅ Compliant | $55.00 |
+| Taxi from JFK to Hotel | $72.00 | ✅ Compliant | $72.00 |
+| Parking at Home Airport | $90.00 | ✅ Compliant | $90.00 |
+
+---
+
+### 🏨 Accommodation
+
+| Line Item | Submitted | Status | Reimbursable |
+|---|---|---|---|
+| Hotel (3 nights × $195) | $585.00 | ✅ Compliant | $585.00 |
+| Minibar Charges | $35.00 | ❌ Non-Compliant | $0.00 |
+
+> Minibar charges are explicitly non-reimbursable under company policy.
+
+---
+
+### 🍽️ Meals
+
+| Line Item | Submitted | Status | Reimbursable |
+|---|---|---|---|
+| Breakfast Day 1 | $22.00 | ✅ Compliant | $22.00 |
+| Lunch Day 1 | $38.00 | ✅ Compliant | $38.00 |
+| Client Dinner Day 1 | $95.00 | ⚠️ Partially Compliant | $75.00 |
+| Breakfast Day 2 | $18.00 | ✅ Compliant | $18.00 |
+| Lunch Day 2 | $42.00 | ✅ Compliant | $42.00 |
+| Team Dinner Day 2 | $68.00 | ✅ Compliant | $68.00 |
+
+> Client Dinner Day 1 exceeds the **$75 per-meal cap** by $20.00. Only $75.00 is reimbursable.
+
+---
+
+### 💰 Totals
+
+| | USD | GBP (£1 = $1.27) |
+|---|---|---|
+| Gross Total Submitted | $1,600.00 | — |
+| Deductions | −$55.00 | — |
+| **Net Reimbursable Total** | **$1,545.00** | **£1,216.54** |
+
+---
+
+### 📋 Deductions Breakdown
+| Reason | Amount |
+|---|---|
+| Minibar charges (non-reimbursable) | −$35.00 |
+| Client Dinner Day 1 over cap ($95 − $75 limit) | −$20.00 |
+| **Total Deductions** | **−$55.00** |
+
+---
+
+**📌 Summary:** John's expense report for his 3-day New York business trip has been **partially approved**. Of the $1,600.00 submitted, **$1,545.00 (£1,216.54 GBP) is approved for reimbursement**, with $55.00 deducted — $35.00 for non-reimbursable minibar charges and $20.00 for the Client Dinner Day 1 exceeding the $75 per-meal cap.
+
+3. Prompt:
+
+Marcus travelled to Chicago for 3 days on a business trip. Note: Use exchange rate £1 GBP = $1.27 USD
+
+Expenses:
+
+Flight: $340 (USD) - round trip
+Hotel: 3 nights at $195 per night (USD)
+Breakfast Day 1: $14 (USD)
+Working lunch Day 1: $82 (USD)
+Client dinner Day 1: $95 (USD)
+Breakfast Day 2: $21 (USD)
+Lunch Day 2: $44 (USD)
+Team dinner Day 2: $130 (USD) — 4 attendees
+Breakfast Day 3: $19 (USD)
+Lunch Day 3: $67 (USD)
+Minibar charges: $22 (USD)
+Gym fee: $30 (USD)
+Uber to airport: $48 (USD)
+Uber from O'Hare to hotel: $55 (USD)
+Parking at home airport: $60 (USD) for 2 days
+Internet/WiFi charges: $25 (USD)
+Printing/business materials: $38 (USD)
+Please process this expense report and return a final decision.
+
+Trace output:
+
+Here is the final decision on Marcus's Chicago business trip expense report:
+
+---
+
+## ✈️ Expense Report — Final Decision
+### Marcus | 3-Day Business Trip to Chicago
+
+---
+
+### 📋 Line Item Review
+
+| # | Expense Item | Submitted (USD) | Status | Reimbursable (USD) | Reason |
+|---|---|---|---|---|---|
+| 1 | Flight (round trip) | $340.00 | ✅ Approved | $340.00 | Economy fare, reasonable for domestic route |
+| 2 | Hotel (3 nights × $195) | $585.00 | ✅ Approved | $585.00 | $195/night is within the $200/night cap |
+| 3 | Breakfast Day 1 | $14.00 | ✅ Approved | $14.00 | Within $75/meal cap |
+| 4 | Working Lunch Day 1 | $82.00 | ⚠️ Flagged | $75.00 | Exceeds $75/meal cap; $7 deducted |
+| 5 | Client Dinner Day 1 | $95.00 | ⚠️ Flagged | $75.00 | Exceeds $75/meal cap (no headcount provided); $20 deducted |
+| 6 | Breakfast Day 2 | $21.00 | ✅ Approved | $21.00 | Within $75/meal cap |
+| 7 | Lunch Day 2 | $44.00 | ✅ Approved | $44.00 | Within $75/meal cap |
+| 8 | Team Dinner Day 2 (4 attendees) | $130.00 | ✅ Approved | $130.00 | $32.50/person — well within $75/person group cap ($300 max) |
+| 9 | Breakfast Day 3 | $19.00 | ✅ Approved | $19.00 | Within $75/meal cap |
+| 10 | Lunch Day 3 | $67.00 | ✅ Approved | $67.00 | Within $75/meal cap |
+| 11 | Minibar Charges | $22.00 | ❌ Flagged | $0.00 | Personal charge; non-reimbursable per policy |
+| 12 | Gym Fee | $30.00 | ❌ Flagged | $0.00 | Personal wellness charge; non-reimbursable per policy |
+| 13 | Uber to Airport | $48.00 | ✅ Approved | $48.00 | Reasonable, business-related transport |
+| 14 | Uber from O'Hare to Hotel | $55.00 | ✅ Approved | $55.00 | Reasonable fare from O'Hare; business-related |
+| 15 | Parking at Home Airport (2 days) | $60.00 | ✅ Approved | $60.00 | $30/day × 2 days — exactly at policy cap |
+| 16 | Internet/WiFi Charges | $25.00 | ✅ Approved | $25.00 | Business-related; reasonable amount |
+| 17 | Printing/Business Materials | $38.00 | ✅ Approved | $38.00 | Business-related; fully approved |
+
+---
+
+### 💰 Financial Summary
+
+| | USD |
+|---|---|
+| **Gross Total Submitted** | $1,675.00 |
+| **Total Deductions** | −$79.00 |
+| ➤ Working Lunch Day 1 overage ($82 − $75 cap) | −$7.00 |
+| ➤ Client Dinner Day 1 overage ($95 − $75 cap) | −$20.00 |
+| ➤ Minibar charges (non-reimbursable) | −$22.00 |
+| ➤ Gym fee (non-reimbursable) | −$30.00 |
+| **Net Reimbursable Total (USD)** | **$1,596.00** |
+| **Net Reimbursable Total (GBP)** | **£1,256.69** |
+
+---
+
+### 📝 Summary
+
+Marcus's expense report is **partially approved**. Of the $1,675.00 submitted across 17 line items, **$1,596.00 USD (£1,256.69 GBP)** is approved for reimbursement. A total of **$79.00 USD was deducted** across four flagged items — the working lunch and client dinner each exceeded the $75/meal cap ($7 and $20 respectively), while the minibar charges ($22) and gym fee ($30) are non-reimbursable personal expenses under company policy. Notably, the Team Dinner Day 2 for 4 attendees was **fully approved** at just $32.50/person, well within the $75/person group meal cap. All transport, parking, WiFi, and business materials were fully approved.
+
+> 💡 **Note for Marcus:** The Client Dinner Day 1 ($95) was assessed as a solo meal due to no attendee count being provided. If additional attendees (e.g., the client) were present, please resubmit with a confirmed headcount and attendee list — a group cap of $75/person would likely render this fully approvable.
+
