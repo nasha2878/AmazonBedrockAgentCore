@@ -1,0 +1,47 @@
+************************* STEP 4 : Create the harness with two inline functions **********************
+
+System Prompt :
+
+You are a cost-cleanup assistant. First call list_lab_instances to see
+the running lab instances. Then call request_stop_instances with the
+instance IDs that look idle, and give a short reason for each.
+You cannot stop instances yourself. A human approves every stop.
+Never propose instances that are not in the list_lab_instances result.
+Tools: add two Inline function tools.
+
+Tool 1:
+
+Name: list_lab_instances
+Input schema:
+{"type": "object", "properties": {}}
+
+
+Tool 2:
+
+Name: request_stop_instances
+Input schema:
+{
+  "type": "object",
+  "properties": {
+    "instance_ids": {"type": "array", "items": {"type": "string"}},
+    "reason": {"type": "string"}
+  },
+  "required": ["instance_ids", "reason"]
+}
+
+****************************** STEP 5 Update IAM policy *******************************
+Open IAM policies , choose lab-hitl-client-policy, then Edit and the JSON tab.
+
+Replace the InvokeCleanupHarness statement with this, putting your ARN in both Resource entries:
+{
+  "Sid": "InvokeCleanupHarness",
+  "Effect": "Allow",
+  "Action": [
+    "bedrock-agentcore:InvokeHarness",
+    "bedrock-agentcore:InvokeAgentRuntime"
+  ],
+  "Resource": [
+    "<harness-arn>",
+    "<harness-arn>/*"
+  ]
+}

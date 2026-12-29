@@ -1,0 +1,42 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "InvokeCleanupHarness",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock-agentcore:InvokeHarness",
+        "bedrock-agentcore:InvokeAgentRuntime"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ListInstances",
+      "Effect": "Allow",
+      "Action": "ec2:DescribeInstances",
+      "Resource": "*"
+    },
+    {
+      "Sid": "StopOnlyLabInstances",
+      "Effect": "Allow",
+      "Action": "ec2:StopInstances",
+      "Resource": "arn:aws:ec2:us-east-1:<<Acountid>>:instance/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/lab": "true"
+        }
+      }
+    },
+    {
+      "Sid": "DenyStopUnlessLab",
+      "Effect": "Deny",
+      "Action": "ec2:StopInstances",
+      "Resource": "arn:aws:ec2:us-east-1:<<Acountid>>:instance/*",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:ResourceTag/lab": "true"
+        }
+      }
+    }
+  ]
+}
